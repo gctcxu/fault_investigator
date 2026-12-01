@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fault-agent
+  namespace: fault-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: fault-agent }
+  template:
+    metadata:
+      labels:
+        app: fault-agent
+        app.kubernetes.io/part-of: faultline
+    spec:
+      serviceAccountName: fault-agent
+      containers:
+        - name: fault-agent
+          image: faultline/fault-agent:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports: [{ name: http, containerPort: 8080 }]
+          envFrom:
+            - configMapRef: { name: faultline-config }
+          env:
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: fault-agent-secrets
+                  key: OPENAI_API_KEY
+                  optional: true
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+            readOnlyRootFilesystem: true
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fault-agent
+  namespace: fault-lab
+spec:
+  selector: { app: fault-agent }
+  ports: [{ name: http, port: 8080, targetPort: http }]

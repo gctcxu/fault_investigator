@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: incident-api
+  namespace: fault-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: incident-api }
+  template:
+    metadata:
+      labels:
+        app: incident-api
+        app.kubernetes.io/part-of: faultline
+    spec:
+      containers:
+        - name: incident-api
+          image: faultline/incident-api:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports: [{ name: http, containerPort: 8080 }]
+          envFrom:
+            - configMapRef: { name: faultline-config }
+          resources:
+            requests: { cpu: 25m, memory: 48Mi }
+            limits: { cpu: 250m, memory: 192Mi }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+            readOnlyRootFilesystem: true
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: incident-api
+  namespace: fault-lab
+spec:
+  selector: { app: incident-api }
+  ports: [{ name: http, port: 8080, targetPort: http }]

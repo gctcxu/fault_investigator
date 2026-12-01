@@ -11,4 +11,5 @@ obj/
 *.user
 *.suo
 *.tar.gz
-/deploy/
+/deploy/**/secret.yaml
+/deploy/argocd

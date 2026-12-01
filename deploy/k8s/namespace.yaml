@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fault-lab
+  labels:
+    app.kubernetes.io/part-of: faultline
+    faultline.openai.dev/isolated: "true"

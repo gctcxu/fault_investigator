@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - config.yaml
+  - rbac.yaml
+  - payment-api.yaml
+  - incident-api.yaml
+  - fault-agent.yaml
+  - fault-forestage.yaml
+images:
+  - name: faultline/payment-api
+    newTag: 0.1.0
+  - name: faultline/incident-api
+    newTag: 0.1.0
+  - name: faultline/fault-agent
+    newTag: 0.1.0
+  - name: faultline/fault-forestage
+    newTag: 0.1.0
