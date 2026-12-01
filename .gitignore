@@ -1,0 +1,14 @@
+.env
+.env.local
+__pycache__/
+*.py[cod]
+.venv*/
+node_modules/
+.next/
+bin/
+obj/
+.pytest_cache/
+*.user
+*.suo
+*.tar.gz
+/deploy/

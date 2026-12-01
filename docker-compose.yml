@@ -1,0 +1,29 @@
+services:
+  fault-agent:
+    build: ./fault_agent
+    ports: ["8080:8080"]
+    environment:
+      LOKI_URL: ${LOKI_URL:-http://host.docker.internal:3100}
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-http://host.docker.internal:9090}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      CORS_ORIGINS: http://localhost:3000
+  incident-api:
+    build: ./incident_api
+    ports: ["8081:8080"]
+    environment:
+      PAYMENT_API_URL: http://payment-api:8080
+      CORS_ORIGINS: http://localhost:3000
+  payment-api:
+    build: ./payment_api
+    ports: ["8082:8080"]
+    environment:
+      FAULT_INJECTION_ENABLED: ${FAULT_INJECTION_ENABLED:-false}
+      MAX_ALLOCATION_MB: ${MAX_ALLOCATION_MB:-256}
+  fault-forestage:
+    build:
+      context: ./fault_forestage
+      args:
+        NEXT_PUBLIC_INCIDENT_API_URL: http://localhost:8081
+        NEXT_PUBLIC_FAULT_AGENT_URL: http://localhost:8080
+    ports: ["3000:3000"]
+    depends_on: [fault-agent, incident-api]

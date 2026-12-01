@@ -1,0 +1,142 @@
+name: CI and GitOps
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: faultline-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            fault_agent/requirements.txt
+            incident_api/requirements.txt
+      - name: Run Python checks
+        run: |
+          python -m pip install -r fault_agent/requirements.txt -r incident_api/requirements.txt
+          python -m pip check
+          python -m unittest discover -s fault_agent/tests -v
+      - name: Check Incident API startup
+        working-directory: incident_api
+        run: |
+          python - <<'PYTHON'
+          from fastapi.testclient import TestClient
+          from main import app
+
+          with TestClient(app) as client:
+              response = client.get("/healthz")
+              assert response.status_code == 200, response.text
+              assert response.json()["status"] == "ok"
+          PYTHON
+      - name: Render Kubernetes manifests
+        run: kustomize build deploy/k8s > /dev/null
+
+  build-pr:
+    if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [fault_agent, incident_api, payment_api, fault_forestage]
+    uses: ./.github/workflows/build-image.yml
+    with:
+      service: ${{ matrix.service }}
+      publish: false
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: checks
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [fault_agent, incident_api, payment_api, fault_forestage]
+    uses: ./.github/workflows/build-image.yml
+    with:
+      service: ${{ matrix.service }}
+      publish: true
+
+  gitops:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: image-ref-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/image-refs
+      - name: Publish manifests to the gitops branch
+        run: |
+          set -euo pipefail
+
+          gitops_head="$(git ls-remote origin refs/heads/gitops)"
+          if [[ -n "$gitops_head" ]]; then
+            git fetch --no-tags origin refs/heads/gitops
+            git switch --detach FETCH_HEAD
+          else
+            git switch --orphan gitops
+          fi
+          git restore --source="$GITHUB_SHA" --staged --worktree -- deploy/k8s
+
+          image_updates=()
+          image_refs=()
+          for service in fault_agent incident_api payment_api fault_forestage; do
+            read -r image_ref < "$RUNNER_TEMP/image-refs/$service.txt"
+            name="${service//_/-}"
+            image_name="ghcr.io/${GITHUB_REPOSITORY,,}-$name"
+            digest="${image_ref#"$image_name"@}"
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "Invalid published image reference for $service" >&2
+              exit 1
+            fi
+            image_updates+=("faultline/$name=$image_ref")
+            image_refs+=("$image_ref")
+          done
+
+          (cd deploy/k8s && kustomize edit set image "${image_updates[@]}")
+          kustomize build deploy/k8s > "$RUNNER_TEMP/rendered.yaml"
+          for image_ref in "${image_refs[@]}"; do
+            if ! grep -Fq "image: $image_ref" "$RUNNER_TEMP/rendered.yaml"; then
+              echo "Published image did not render: $image_ref" >&2
+              exit 1
+            fi
+          done
+          git add deploy/k8s
+
+          git fetch --no-tags origin refs/heads/main
+          if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]]; then
+            echo "A newer main revision exists. Skipping deployment of $GITHUB_SHA."
+            exit 0
+          fi
+          if git diff --cached --quiet; then
+            echo "The gitops branch already has these manifests."
+            exit 0
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Deploy $GITHUB_SHA"
+          git push origin HEAD:refs/heads/gitops
