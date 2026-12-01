@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- namespace.yaml
+- config.yaml
+- rbac.yaml
+- payment-api.yaml
+- incident-api.yaml
+- fault-agent.yaml
+- fault-forestage.yaml
+images:
+- digest: sha256:6e16966bd2375424d5e6fa2e258e0ce0755296287cc4c7406328d3418898e052
+  name: faultline/fault-agent
+  newName: ghcr.io/gctcxu/fault_investigator-fault-agent
+- digest: sha256:cd8ddfc5184b2c479692073fadc17048331e616a0d6e9874735db78008cfdbe8
+  name: faultline/fault-forestage
+  newName: ghcr.io/gctcxu/fault_investigator-fault-forestage
+- digest: sha256:545c6b05877a67324acb7574cc9fc514479cd0a200dc0b882a3caa3185b7666a
+  name: faultline/incident-api
+  newName: ghcr.io/gctcxu/fault_investigator-incident-api
+- digest: sha256:bf972827f591c42b3601ee0cb2c09b93f3cc7eee8aba3a633219af3fbb996e57
+  name: faultline/payment-api
+  newName: ghcr.io/gctcxu/fault_investigator-payment-api

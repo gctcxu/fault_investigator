@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fault-forestage
+  namespace: fault-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: fault-forestage }
+  template:
+    metadata:
+      labels:
+        app: fault-forestage
+        app.kubernetes.io/part-of: faultline
+    spec:
+      containers:
+        - name: fault-forestage
+          image: faultline/fault-forestage:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports: [{ name: http, containerPort: 8080 }]
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fault-forestage
+  namespace: fault-lab
+spec:
+  selector: { app: fault-forestage }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: faultline
+  namespace: fault-lab
+spec:
+  rules:
+    - host: faultline.local
+      http:
+        paths:
+          - path: /incident-api
+            pathType: Prefix
+            backend:
+              service:
+                name: incident-api
+                port: { name: http }
+          - path: /fault-agent
+            pathType: Prefix
+            backend:
+              service:
+                name: fault-agent
+                port: { name: http }
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: fault-forestage
+                port: { name: http }
