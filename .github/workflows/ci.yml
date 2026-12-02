@@ -140,3 +140,11 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m "Deploy $GITHUB_SHA"
           git push origin HEAD:refs/heads/gitops
+
+      - name: Upload rendered manifests
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-manifests
+          path: ${{ runner.temp }}/rendered.yaml
+          if-no-files-found: error
+          overwrite: true
