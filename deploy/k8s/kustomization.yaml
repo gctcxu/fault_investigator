@@ -9,15 +9,15 @@ resources:
 - fault-agent.yaml
 - fault-forestage.yaml
 images:
-- digest: sha256:6e16966bd2375424d5e6fa2e258e0ce0755296287cc4c7406328d3418898e052
+- digest: sha256:b9c46bd9ccdbe6d70444d03e7b6500c0e6c4ecca6a933af7ae55985bac9fb966
   name: faultline/fault-agent
   newName: ghcr.io/gctcxu/fault_investigator-fault-agent
-- digest: sha256:cd8ddfc5184b2c479692073fadc17048331e616a0d6e9874735db78008cfdbe8
+- digest: sha256:aef50471d2d870a01d2170e6b7ca1d5d7be0a7f60b28232d8d1592f1406b9000
   name: faultline/fault-forestage
   newName: ghcr.io/gctcxu/fault_investigator-fault-forestage
-- digest: sha256:545c6b05877a67324acb7574cc9fc514479cd0a200dc0b882a3caa3185b7666a
+- digest: sha256:6f0a010b123165c60149a018886a2965cbcc25839f889c144bd756bf02259c83
   name: faultline/incident-api
   newName: ghcr.io/gctcxu/fault_investigator-incident-api
-- digest: sha256:bf972827f591c42b3601ee0cb2c09b93f3cc7eee8aba3a633219af3fbb996e57
+- digest: sha256:a8bd33e22e080c9183b3f8cd951c94a216a589dadc2e30f91736108a240fe95b
   name: faultline/payment-api
   newName: ghcr.io/gctcxu/fault_investigator-payment-api
